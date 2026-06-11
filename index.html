@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creador de Inventario</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #1e293b;
+            --accent-color: #0ea5e9;
+            --background: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --input-bg: #ffffff;
+            --table-header: #f8fafc;
+            --table-hover: #f1f5f9;
+        }
+
+        body.dark-theme {
+            --primary-color: #cbd5e1;
+            --accent-color: #38bdf8;
+            --background: #0f172a;
+            --surface: #1e293b;
+            --border: #334155;
+            --text: #f8fafc;
+            --input-bg: #0f172a;
+            --table-header: #0f172a;
+            --table-hover: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        body { background-color: var(--background); color: var(--text); padding: 30px; }
+        
+        .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 10px; }
+        .container { max-width: 1000px; margin: 0 auto; background: var(--surface); padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05); }
+        h1 { font-size: 24px; color: var(--primary-color); }
+
+        .scanner-section { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; background: var(--background); padding: 15px; border-radius: 8px; border: 1px solid var(--border); }
+        .scanner-row { display: flex; gap: 10px; align-items: center; }
+        
+        label { font-size: 13px; font-weight: 600; color: var(--text); opacity: 0.8; }
+        
+        input[type="text"], select { padding: 12px 14px; background-color: var(--input-bg); color: var(--text); border: 1px solid var(--border); font-size: 16px; outline: none; border-radius: 6px; }
+        input[type="text"]:focus, select:focus { border-color: var(--accent-color); box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15); }
+        #barcodeInput { flex-grow: 1; }
+
+        .tools-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 20px; flex-wrap: wrap; }
+        .search-container { display: flex; flex-grow: 1; max-width: 500px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .search-container select { border-radius: 6px 0 0 6px; border-right: none; background-color: var(--table-header); font-weight: 600; cursor: pointer; width: 160px; }
+        .search-container input { border-radius: 0 6px 6px 0; flex-grow: 1; }
+        
+        .right-actions { display: flex; gap: 12px; }
+
+        button { padding: 10px 18px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+        .btn-theme { background-color: var(--primary-color); color: var(--surface); }
+        .btn-excel { background-color: #22c55e; color: white; }
+        .btn-pdf { background-color: #ef4444; color: white; }
+        .btn-primary { background-color: var(--accent-color); color: white; }
+        .btn-clear { background-color: transparent; color: #ef4444; border: 1px solid #ef4444; }
+        .btn-clear:hover { background-color: rgba(239, 68, 68, 0.1); }
+        .btn-ingresar { background-color: var(--primary-color); color: white; padding: 12px 24px; font-size: 16px; }
+        .btn-ingresar:hover { opacity: 0.9; }
+
+        .btn-action { padding: 6px 10px; font-size: 13px; margin-right: 5px; }
+        .btn-editar { background-color: #64748b; color: white; }
+        .btn-editar:hover { background-color: #475569; }
+        .btn-restar { background-color: #f59e0b; color: white; }
+        .btn-restar:hover { background-color: #d97706; }
+        .btn-eliminar { background-color: #ef4444; color: white; }
+        .btn-eliminar:hover { background-color: #dc2626; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background-color: var(--table-header); font-weight: 600; }
+        tr:hover { background-color: var(--table-hover); }
+
+        .empty-search { text-align: center; padding: 20px; color: var(--text); opacity: 0.6; font-style: italic; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; z-index: 1000;}
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal { background: var(--surface); padding: 25px; border-radius: 10px; width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1); }
+        .modal .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-top">
+        <h1>Control de Inventario</h1>
+        <button class="btn-theme" id="btnTheme">Cambiar Color 🌓</button>
+    </div>
+    
+    <div class="scanner-section">
+        <label for="barcodeInput">Lector de Código de Barras </label>
+        <div class="scanner-row">
+            <input type="text" id="barcodeInput" placeholder="Escanee o teclee un código..." autofocus>
+            <button class="btn-ingresar" id="btnIngresar">Ingresar</button>
+        </div>
+    </div>
+
+    <div class="tools-bar">
+        <div class="search-container">
+            <select id="searchType" title="Seleccione dónde buscar">
+                <option value="ambos">Buscar en Ambos</option>
+                <option value="codigo">Solo por Código</option>
+                <option value="nombre">Solo por Nombre</option>
+            </select>
+            <input type="text" id="searchInput" placeholder="Escriba aquí para filtrar...">
+        </div>
+        
+        <div class="right-actions">
+            <button class="btn-clear" onclick="limpiarDatos()">Limpiar Todo</button>
+            <button class="btn-excel" onclick="exportarExcel()">Excel</button>
+            <button class="btn-pdf" onclick="exportarPDF()">PDF</button>
+        </div>
+    </div>
+
+    <table id="inventoryTable">
+        <thead>
+            <tr>
+                <th>Código / ID</th>
+                <th>Nombre del Artículo</th>
+                <th>Cantidad</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="inventoryBody"></tbody>
+    </table>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+        <h3>Nuevo Producto Detectado</h3>
+        <p style="font-size: 14px; opacity: 0.8; margin-bottom: 15px;">
+            El código <strong id="modalCodeDisplay"></strong> no está registrado.
+        </p>
+        <div class="scanner-section" style="padding:0; border:none; margin-bottom:10px;">
+            <label for="productNameInput">Nombre del Producto</label>
+            <input type="text" id="productNameInput" placeholder="Ej. Refresco 600ml">
+        </div>
+        <div class="buttons">
+            <button class="btn-clear" onclick="cerrarModal()">Cancelar</button>
+            <button class="btn-primary" onclick="guardarNuevoProducto()">Registrar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let inventario = JSON.parse(localStorage.getItem('inventarioScanner')) || {};
+    let codigoTemporal = '';
+
+    const barcodeInput = document.getElementById('barcodeInput');
+    const searchInput = document.getElementById('searchInput');
+    const searchType = document.getElementById('searchType');
+    const btnIngresar = document.getElementById('btnIngresar');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const modalCodeDisplay = document.getElementById('modalCodeDisplay');
+    const productNameInput = document.getElementById('productNameInput');
+    const inventoryBody = document.getElementById('inventoryBody');
+    const btnTheme = document.getElementById('btnTheme');
+
+    if(localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-theme');
+    btnTheme.addEventListener('click', () => {
+        document.body.classList.toggle('dark-theme');
+        localStorage.setItem('theme', document.body.classList.contains('dark-theme') ? 'dark' : 'light');
+    });
+
+    actualizarTabla();
+
+    barcodeInput.addEventListener('keypress', e => { if (e.key === 'Enter') { e.preventDefault(); ejecutarIngreso(); } });
+    btnIngresar.addEventListener('click', ejecutarIngreso);
+    searchInput.addEventListener('input', actualizarTabla);
+    searchType.addEventListener('change', actualizarTabla);
+
+    document.addEventListener('click', (e) => {
+        const tag = e.target.tagName;
+        if (!modalOverlay.classList.contains('active') && tag !== 'INPUT' && tag !== 'BUTTON' && tag !== 'SELECT') {
+            barcodeInput.focus();
+        }
+    });
+
+    function sanitizarHTML(str) {
+        const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+        return str.replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
+
+    function existeNombreDuplicado(nombreBuscado, idAExcluir = null) {
+        const nombreBuscadoLower = nombreBuscado.toLowerCase();
+        
+        for (const [idActual, producto] of Object.entries(inventario)) {
+            if (idAExcluir && idActual === idAExcluir) continue; 
+            if (producto.nombre.toLowerCase() === nombreBuscadoLower) {
+                return true; 
+            }
+        }
+        return false; 
+    }
+
+    function ejecutarIngreso() {
+        const codigo = barcodeInput.value.trim();
+        if (codigo) procesarCodigo(codigo);
+        barcodeInput.value = '';
+        
+        if (searchInput.value !== '') {
+            searchInput.value = '';
+            actualizarTabla();
+        }
+        barcodeInput.focus();
+    }
+
+    function procesarCodigo(codigo) {
+        if (inventario[codigo]) {
+            inventario[codigo].cantidad += 1;
+            guardarYActualizar();
+        } else {
+            codigoTemporal = codigo;
+            modalCodeDisplay.textContent = codigo;
+            modalOverlay.classList.add('active');
+            productNameInput.focus();
+        }
+    }
+
+    function guardarNuevoProducto() {
+        const nombre = productNameInput.value.trim();
+        
+        if (!nombre) {
+            alert('❌ Por favor, asigne un nombre válido. No puede estar vacío.');
+            productNameInput.focus();
+            return;
+        }
+
+        if (existeNombreDuplicado(nombre)) {
+            alert(`❌ El nombre "${nombre}" ya está registrado en otro producto. Por favor, asigne un nombre diferente o agregue detalles (ej. tamaño o sabor) para distinguirlo.`);
+            productNameInput.focus();
+            return;
+        }
+
+        inventario[codigoTemporal] = { nombre: nombre, cantidad: 1 };
+        cerrarModal();
+        guardarYActualizar();
+    }
+
+    function cerrarModal() {
+        productNameInput.value = '';
+        modalOverlay.classList.remove('active');
+        barcodeInput.focus();
+    }
+
+    function editarNombre(id) {
+        const nombreActual = inventario[id].nombre;
+        const nuevoNombre = prompt(`Modificar nombre para el código ${id}:`, nombreActual);
+        
+        if (nuevoNombre !== null) {
+            const nombreTrim = nuevoNombre.trim();
+            
+            if (!nombreTrim) return alert('❌ El nombre no puede estar vacío.');
+            
+            if (nombreTrim.toLowerCase() !== nombreActual.toLowerCase() && existeNombreDuplicado(nombreTrim, id)) {
+                return alert(`❌  El nombre "${nombreTrim}" ya pertenece a otro código de barras.`);
+            }
+
+            inventario[id].nombre = nombreTrim;
+            guardarYActualizar();
+        }
+    }
+
+    function restarUnidad(id) {
+        if (inventario[id].cantidad > 1) {
+            inventario[id].cantidad -= 1;
+            guardarYActualizar();
+        } else {
+            eliminarProducto(id);
+        }
+    }
+
+    function eliminarProducto(id) {
+        if (confirm(`¿Eliminar "${inventario[id].nombre}" completamente?`)) {
+            delete inventario[id];
+            guardarYActualizar();
+        }
+    }
+
+    function guardarYActualizar() {
+        localStorage.setItem('inventarioScanner', JSON.stringify(inventario));
+        actualizarTabla();
+    }
+
+    function actualizarTabla() {
+        inventoryBody.innerHTML = '';
+        const filtro = searchInput.value.toLowerCase().trim();
+        const tipoBusqueda = searchType.value;
+        let coincidencias = 0;
+
+        Object.keys(inventario).forEach(id => {
+            const producto = inventario[id];
+            let coincide = false;
+
+            if (tipoBusqueda === 'ambos') {
+                coincide = id.toLowerCase().includes(filtro) || producto.nombre.toLowerCase().includes(filtro);
+            } else if (tipoBusqueda === 'codigo') {
+                coincide = id.toLowerCase().includes(filtro);
+            } else if (tipoBusqueda === 'nombre') {
+                coincide = producto.nombre.toLowerCase().includes(filtro);
+            }
+
+            if (coincide) {
+                coincidencias++;
+                const row = document.createElement('tr');
+                
+                const idSeguro = sanitizarHTML(id);
+                const nombreSeguro = sanitizarHTML(producto.nombre);
+                
+                row.innerHTML = `
+                    <td>${idSeguro}</td>
+                    <td><strong>${nombreSeguro}</strong></td>
+                    <td><span style="font-size: 1.1em;">${producto.cantidad}</span></td>
+                    <td>
+                        <button class="btn-action btn-editar" onclick="editarNombre('${idSeguro}')" title="Editar Nombre">✏️</button>
+                        <button class="btn-action btn-restar" onclick="restarUnidad('${idSeguro}')" title="Quitar 1">-1</button>
+                        <button class="btn-action btn-eliminar" onclick="eliminarProducto('${idSeguro}')" title="Borrar Fila">🗑️</button>
+                    </td>
+                `;
+                inventoryBody.appendChild(row);
+            }
+        });
+
+        if (coincidencias === 0 && Object.keys(inventario).length > 0) {
+            const filtroSeguro = sanitizarHTML(filtro);
+            inventoryBody.innerHTML = `<tr><td colspan="4" class="empty-search">No se encontraron resultados para "${filtroSeguro}"</td></tr>`;
+        }
+    }
+
+    function limpiarDatos() {
+        if(confirm('¿Seguro que deseas borrar TODO el inventario?')) {
+            inventario = {};
+            localStorage.removeItem('inventarioScanner');
+            searchInput.value = '';
+            actualizarTabla();
+        }
+    }
+
+    function exportarExcel() {
+        if (Object.keys(inventario).length === 0) return alert('La tabla está vacía.');
+        const datos = Object.keys(inventario).map(id => ({
+            "Código/ID": id, "Nombre": inventario[id].nombre, "Cantidad": inventario[id].cantidad
+        }));
+        const hoja = XLSX.utils.json_to_sheet(datos);
+        const libro = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(libro, hoja, "Inventario");
+        XLSX.writeFile(libro, `Inventario_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    function exportarPDF() {
+        if (Object.keys(inventario).length === 0) return alert('La tabla está vacía.');
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.setFontSize(18); doc.text("Reporte de Inventario", 14, 20);
+        const filas = Object.keys(inventario).map(id => [id, inventario[id].nombre, inventario[id].cantidad]);
+        doc.autoTable({
+            startY: 30, head: [['Código/ID', 'Nombre', 'Cantidad']], body: filas, theme: 'striped'
+        });
+        doc.save(`Inventario_${new Date().toISOString().slice(0,10)}.pdf`);
+    }
+</script>
+</body>
+</html>
