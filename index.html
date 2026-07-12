@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Creador de Inventario</title>
+    <title>Punto de Inventario</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
@@ -44,7 +44,7 @@
         body { background-color: var(--background); color: var(--text); padding: 30px; }
         
         .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 10px; }
-        .container { max-width: 1000px; margin: 0 auto; background: var(--surface); padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05); }
+        .container { max-width: 1050px; margin: 0 auto; background: var(--surface); padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05); }
         h1 { font-size: 24px; color: var(--primary-color); }
 
         .scanner-section { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; background: var(--background); padding: 15px; border-radius: 8px; border: 1px solid var(--border); }
@@ -52,8 +52,8 @@
         
         label { font-size: 13px; font-weight: 600; color: var(--text); opacity: 0.8; }
         
-        input[type="text"], select { padding: 12px 14px; background-color: var(--input-bg); color: var(--text); border: 1px solid var(--border); font-size: 16px; outline: none; border-radius: 6px; }
-        input[type="text"]:focus, select:focus { border-color: var(--accent-color); box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15); }
+        input[type="text"], input[type="number"], select { padding: 12px 14px; background-color: var(--input-bg); color: var(--text); border: 1px solid var(--border); font-size: 16px; outline: none; border-radius: 6px; }
+        input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--accent-color); box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15); }
         #barcodeInput { flex-grow: 1; }
 
         .tools-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 20px; flex-wrap: wrap; }
@@ -80,6 +80,8 @@
         .btn-restar:hover { background-color: #d97706; }
         .btn-eliminar { background-color: #ef4444; color: white; }
         .btn-eliminar:hover { background-color: #dc2626; }
+        .btn-lotes { background-color: #8b5cf6; color: white; }
+        .btn-lotes:hover { background-color: #7c3aed; }
 
         table { width: 100%; border-collapse: collapse; margin-top: 10px; }
         th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
@@ -90,8 +92,13 @@
 
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; z-index: 1000;}
         .modal-overlay.active { opacity: 1; pointer-events: auto; }
-        .modal { background: var(--surface); padding: 25px; border-radius: 10px; width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1); }
+        .modal { background: var(--surface); padding: 25px; border-radius: 10px; width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1); max-height: 90vh; overflow-y: auto;}
+        .modal-large { max-width: 600px; }
         .modal .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+        
+        .history-box { margin-top: 15px; border: 1px solid var(--border); border-radius: 6px; max-height: 200px; overflow-y: auto; }
+        .history-table th, .history-table td { padding: 8px 10px; font-size: 13px; }
+        .history-table th { background-color: var(--background); position: sticky; top: 0; }
     </style>
 </head>
 <body>
@@ -99,11 +106,11 @@
 <div class="container">
     <div class="header-top">
         <h1>Control de Inventario</h1>
-        <button class="btn-theme" id="btnTheme">Cambiar Color 🌓</button>
+        <button class="btn-theme" id="btnTheme">Cambiar Tema 🌓</button>
     </div>
     
     <div class="scanner-section">
-        <label for="barcodeInput">Lector de Código de Barras </label>
+        <label for="barcodeInput">Lector de Código de Barras (Mantener el foco aquí)</label>
         <div class="scanner-row">
             <input type="text" id="barcodeInput" placeholder="Escanee o teclee un código..." autofocus>
             <button class="btn-ingresar" id="btnIngresar">Ingresar</button>
@@ -121,6 +128,7 @@
         </div>
         
         <div class="right-actions">
+            <button class="btn-clear" onclick="nuevoInventario()" title="Reinicia cantidades a 0 conservando los productos">Nuevo Inventario</button>
             <button class="btn-clear" onclick="limpiarDatos()">Limpiar Todo</button>
             <button class="btn-excel" onclick="exportarExcel()">Excel</button>
             <button class="btn-pdf" onclick="exportarPDF()">PDF</button>
@@ -132,7 +140,7 @@
             <tr>
                 <th>Código / ID</th>
                 <th>Nombre del Artículo</th>
-                <th>Cantidad</th>
+                <th>Cantidad Total</th>
                 <th>Acciones</th>
             </tr>
         </thead>
@@ -151,8 +159,41 @@
             <input type="text" id="productNameInput" placeholder="Ej. Refresco 600ml">
         </div>
         <div class="buttons">
-            <button class="btn-clear" onclick="cerrarModal()">Cancelar</button>
+            <button class="btn-clear" onclick="cerrarModalNuevo()">Cancelar</button>
             <button class="btn-primary" onclick="guardarNuevoProducto()">Registrar</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modalHistorialOverlay">
+    <div class="modal modal-large">
+        <h3 id="historialTitle">Historial de Lotes</h3>
+        <p style="font-size: 14px; opacity: 0.8; margin-bottom: 15px;">
+            Ingreso manual y registro de movimientos para este producto.
+        </p>
+        
+        <div class="scanner-row" style="margin-bottom: 15px;">
+            <input type="number" id="cantidadManual" placeholder="Cantidad (Ej. 50 o -5)" style="width: 150px;">
+            <button class="btn-primary" onclick="agregarMovimientoManual()">Guardar Movimiento</button>
+        </div>
+
+        <h4>Registro de Entradas/Salidas:</h4>
+        <div class="history-box">
+            <table class="history-table" id="historyTable">
+                <thead>
+                    <tr>
+                        <th>Fecha y Hora</th>
+                        <th>Movimiento</th>
+                        <th>Tipo</th>
+                    </tr>
+                </thead>
+                <tbody id="historyBody">
+                </tbody>
+            </table>
+        </div>
+
+        <div class="buttons">
+            <button class="btn-clear" onclick="cerrarModalHistorial()">Cerrar</button>
         </div>
     </div>
 </div>
@@ -160,14 +201,18 @@
 <script>
     let inventario = JSON.parse(localStorage.getItem('inventarioScanner')) || {};
     let codigoTemporal = '';
-
+    let productoActualHistorial = ''; 
     const barcodeInput = document.getElementById('barcodeInput');
     const searchInput = document.getElementById('searchInput');
     const searchType = document.getElementById('searchType');
     const btnIngresar = document.getElementById('btnIngresar');
+    
     const modalOverlay = document.getElementById('modalOverlay');
     const modalCodeDisplay = document.getElementById('modalCodeDisplay');
     const productNameInput = document.getElementById('productNameInput');
+    const modalHistorialOverlay = document.getElementById('modalHistorialOverlay');
+    const cantidadManual = document.getElementById('cantidadManual');
+    
     const inventoryBody = document.getElementById('inventoryBody');
     const btnTheme = document.getElementById('btnTheme');
 
@@ -177,36 +222,39 @@
         localStorage.setItem('theme', document.body.classList.contains('dark-theme') ? 'dark' : 'light');
     });
 
-    actualizarTabla();
+    function sanitizarHTML(str) {
+        const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+        return String(str).replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
 
-    barcodeInput.addEventListener('keypress', e => { if (e.key === 'Enter') { e.preventDefault(); ejecutarIngreso(); } });
+    function existeNombreDuplicado(nombreBuscado, idAExcluir = null) {
+        const nombreBuscadoLower = nombreBuscado.toLowerCase().trim();
+        for (const [idActual, producto] of Object.entries(inventario)) {
+            if (idAExcluir && idActual === idAExcluir) continue; 
+            if (producto.nombre.toLowerCase() === nombreBuscadoLower) return true;
+        }
+        return false;
+    }
+
+    barcodeInput.addEventListener('keypress', e => { 
+        if (e.key === 'Enter') { e.preventDefault(); ejecutarIngreso(); } 
+    });
     btnIngresar.addEventListener('click', ejecutarIngreso);
+    
     searchInput.addEventListener('input', actualizarTabla);
     searchType.addEventListener('change', actualizarTabla);
 
     document.addEventListener('click', (e) => {
         const tag = e.target.tagName;
-        if (!modalOverlay.classList.contains('active') && tag !== 'INPUT' && tag !== 'BUTTON' && tag !== 'SELECT') {
+        const enModalNuevo = modalOverlay.classList.contains('active');
+        const enModalHistorial = modalHistorialOverlay.classList.contains('active');
+        
+        if (!enModalNuevo && !enModalHistorial && tag !== 'INPUT' && tag !== 'BUTTON' && tag !== 'SELECT') {
             barcodeInput.focus();
         }
     });
 
-    function sanitizarHTML(str) {
-        const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
-        return str.replace(/[&<>"']/g, function(m) { return map[m]; });
-    }
-
-    function existeNombreDuplicado(nombreBuscado, idAExcluir = null) {
-        const nombreBuscadoLower = nombreBuscado.toLowerCase();
-        
-        for (const [idActual, producto] of Object.entries(inventario)) {
-            if (idAExcluir && idActual === idAExcluir) continue; 
-            if (producto.nombre.toLowerCase() === nombreBuscadoLower) {
-                return true; 
-            }
-        }
-        return false; 
-    }
+    actualizarTabla();
 
     function ejecutarIngreso() {
         const codigo = barcodeInput.value.trim();
@@ -223,6 +271,7 @@
     function procesarCodigo(codigo) {
         if (inventario[codigo]) {
             inventario[codigo].cantidad += 1;
+            registrarMovimiento(codigo, 1, 'Escáner Código');
             guardarYActualizar();
         } else {
             codigoTemporal = codigo;
@@ -234,27 +283,103 @@
 
     function guardarNuevoProducto() {
         const nombre = productNameInput.value.trim();
-        
         if (!nombre) {
             alert('❌ Por favor, asigne un nombre válido. No puede estar vacío.');
             productNameInput.focus();
             return;
         }
-
         if (existeNombreDuplicado(nombre)) {
-            alert(`❌ El nombre "${nombre}" ya está registrado en otro producto. Por favor, asigne un nombre diferente o agregue detalles (ej. tamaño o sabor) para distinguirlo.`);
+            alert(`❌ El nombre "${nombre}" ya está registrado. Asigne un nombre diferente.`);
             productNameInput.focus();
             return;
         }
 
-        inventario[codigoTemporal] = { nombre: nombre, cantidad: 1 };
-        cerrarModal();
+        inventario[codigoTemporal] = { 
+            nombre: nombre, 
+            cantidad: 1,
+            historial: [] 
+        };
+        
+        registrarMovimiento(codigoTemporal, 1, 'Registro Inicial (Escáner)');
+        cerrarModalNuevo();
         guardarYActualizar();
     }
 
-    function cerrarModal() {
+    function cerrarModalNuevo() {
         productNameInput.value = '';
         modalOverlay.classList.remove('active');
+        barcodeInput.focus();
+    }
+
+    function registrarMovimiento(id, cantidadCambio, tipo) {
+        if(!inventario[id].historial) inventario[id].historial = []; 
+        
+        const fecha = new Date().toLocaleString();
+        inventario[id].historial.unshift({ 
+            fecha: fecha,
+            cantidad: cantidadCambio,
+            tipo: tipo
+        });
+    }
+
+    function abrirHistorial(id) {
+        productoActualHistorial = id;
+        document.getElementById('historialTitle').innerHTML = `Lotes: <strong>${sanitizarHTML(inventario[id].nombre)}</strong>`;
+        cantidadManual.value = '';
+        actualizarTablaHistorial(id);
+        modalHistorialOverlay.classList.add('active');
+        cantidadManual.focus();
+    }
+
+    function actualizarTablaHistorial(id) {
+        const hBody = document.getElementById('historyBody');
+        hBody.innerHTML = '';
+        const historial = inventario[id].historial || [];
+        
+        if(historial.length === 0) {
+            hBody.innerHTML = '<tr><td colspan="3" style="text-align:center; opacity:0.6;">Sin movimientos registrados</td></tr>';
+            return;
+        }
+
+        historial.forEach(mov => {
+            const colorCant = mov.cantidad >= 0 ? '#22c55e' : '#ef4444';
+            const signo = mov.cantidad > 0 ? '+' : '';
+            hBody.innerHTML += `
+                <tr>
+                    <td>${mov.fecha}</td>
+                    <td style="color:${colorCant}; font-weight:bold;">${signo}${mov.cantidad}</td>
+                    <td>${mov.tipo}</td>
+                </tr>
+            `;
+        });
+    }
+
+    function agregarMovimientoManual() {
+        const cant = parseInt(cantidadManual.value);
+        if (isNaN(cant) || cant === 0) {
+            alert("Ingrese un número válido distinto de cero.");
+            cantidadManual.focus();
+            return;
+        }
+
+        const id = productoActualHistorial;
+        if (inventario[id].cantidad + cant < 0) {
+            alert(`No puede restar más unidades de las que existen. Stock actual: ${inventario[id].cantidad}`);
+            return;
+        }
+
+        inventario[id].cantidad += cant;
+        registrarMovimiento(id, cant, 'Ingreso Manual (Lote)');
+        guardarYActualizar();
+        
+        cantidadManual.value = '';
+        actualizarTablaHistorial(id); 
+        cantidadManual.focus();
+    }
+
+    function cerrarModalHistorial() {
+        productoActualHistorial = '';
+        modalHistorialOverlay.classList.remove('active');
         barcodeInput.focus();
     }
 
@@ -264,13 +389,10 @@
         
         if (nuevoNombre !== null) {
             const nombreTrim = nuevoNombre.trim();
-            
-            if (!nombreTrim) return alert('❌ El nombre no puede estar vacío.');
-            
+            if (!nombreTrim) return alert('❌ Error: El nombre no puede estar vacío.');
             if (nombreTrim.toLowerCase() !== nombreActual.toLowerCase() && existeNombreDuplicado(nombreTrim, id)) {
-                return alert(`❌  El nombre "${nombreTrim}" ya pertenece a otro código de barras.`);
+                return alert(`❌ Error: El nombre "${nombreTrim}" ya pertenece a otro código.`);
             }
-
             inventario[id].nombre = nombreTrim;
             guardarYActualizar();
         }
@@ -279,6 +401,7 @@
     function restarUnidad(id) {
         if (inventario[id].cantidad > 1) {
             inventario[id].cantidad -= 1;
+            registrarMovimiento(id, -1, 'Resta Directa (-1)');
             guardarYActualizar();
         } else {
             eliminarProducto(id);
@@ -286,7 +409,7 @@
     }
 
     function eliminarProducto(id) {
-        if (confirm(`¿Eliminar "${inventario[id].nombre}" completamente?`)) {
+        if (confirm(`¿Eliminar "${inventario[id].nombre}" completamente del inventario?`)) {
             delete inventario[id];
             guardarYActualizar();
         }
@@ -308,25 +431,25 @@
             let coincide = false;
 
             if (tipoBusqueda === 'ambos') {
-                coincide = id.toLowerCase().includes(filtro) || producto.nombre.toLowerCase().includes(filtro);
+                coide = id.toLowerCase().includes(filtro) || producto.nombre.toLowerCase().includes(filtro);
             } else if (tipoBusqueda === 'codigo') {
-                coincide = id.toLowerCase().includes(filtro);
+                coide = id.toLowerCase().includes(filtro);
             } else if (tipoBusqueda === 'nombre') {
-                coincide = producto.nombre.toLowerCase().includes(filtro);
+                coide = producto.nombre.toLowerCase().includes(filtro);
             }
 
-            if (coincide) {
+            if (coide) {
                 coincidencias++;
                 const row = document.createElement('tr');
-                
                 const idSeguro = sanitizarHTML(id);
                 const nombreSeguro = sanitizarHTML(producto.nombre);
                 
                 row.innerHTML = `
                     <td>${idSeguro}</td>
                     <td><strong>${nombreSeguro}</strong></td>
-                    <td><span style="font-size: 1.1em;">${producto.cantidad}</span></td>
+                    <td><span style="font-size: 1.2em; font-weight: bold; color: var(--accent-color);">${producto.cantidad}</span></td>
                     <td>
+                        <button class="btn-action btn-lotes" onclick="abrirHistorial('${idSeguro}')" title="Agregar lotes y ver historial">📊 Lotes</button>
                         <button class="btn-action btn-editar" onclick="editarNombre('${idSeguro}')" title="Editar Nombre">✏️</button>
                         <button class="btn-action btn-restar" onclick="restarUnidad('${idSeguro}')" title="Quitar 1">-1</button>
                         <button class="btn-action btn-eliminar" onclick="eliminarProducto('${idSeguro}')" title="Borrar Fila">🗑️</button>
@@ -337,13 +460,12 @@
         });
 
         if (coincidencias === 0 && Object.keys(inventario).length > 0) {
-            const filtroSeguro = sanitizarHTML(filtro);
-            inventoryBody.innerHTML = `<tr><td colspan="4" class="empty-search">No se encontraron resultados para "${filtroSeguro}"</td></tr>`;
+            inventoryBody.innerHTML = `<tr><td colspan="4" class="empty-search">No se encontraron resultados para "${sanitizarHTML(filtro)}"</td></tr>`;
         }
     }
 
     function limpiarDatos() {
-        if(confirm('¿Seguro que deseas borrar TODO el inventario?')) {
+        if(confirm('¿Seguro que deseas borrar TODO el inventario? Esta acción es irreversible.')) {
             inventario = {};
             localStorage.removeItem('inventarioScanner');
             searchInput.value = '';
@@ -351,12 +473,41 @@
         }
     }
 
+    function nuevoInventario() {
+        if(confirm('¿Iniciar un nuevo inventario? Esto conservará todos tus productos registrados, pero pondrá sus cantidades a 0.')) {
+            Object.keys(inventario).forEach(id => {
+                inventario[id].cantidad = 0;
+                inventario[id].historial = [{
+                    fecha: new Date().toLocaleString(),
+                    cantidad: 0,
+                    tipo: 'Reinicio (Nuevo Inventario)'
+                }];
+            });
+            guardarYActualizar();
+        }
+    }
+
     function exportarExcel() {
         if (Object.keys(inventario).length === 0) return alert('La tabla está vacía.');
-        const datos = Object.keys(inventario).map(id => ({
-            "Código/ID": id, "Nombre": inventario[id].nombre, "Cantidad": inventario[id].cantidad
-        }));
-        const hoja = XLSX.utils.json_to_sheet(datos);
+        
+        const fechaHora = new Date().toLocaleString();
+        const aoa = [
+            ["Reporte de Inventario"],
+            ["Fecha y hora de terminación de inventario:", fechaHora],
+            [],
+            ["Código/ID", "Nombre", "Cantidad"]
+        ];
+
+        Object.keys(inventario).forEach(id => {
+            aoa.push([id, inventario[id].nombre, inventario[id].cantidad]);
+        });
+        
+        aoa.push([]);
+        aoa.push(["", "", ""]);
+        aoa.push(["___________________________________", "", "___________________________________"]);
+        aoa.push(["Firma de quien hizo el inventario", "", "Firma del almacén/supervisor"]);
+
+        const hoja = XLSX.utils.aoa_to_sheet(aoa);
         const libro = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(libro, hoja, "Inventario");
         XLSX.writeFile(libro, `Inventario_${new Date().toISOString().slice(0,10)}.xlsx`);
@@ -366,11 +517,37 @@
         if (Object.keys(inventario).length === 0) return alert('La tabla está vacía.');
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF();
-        doc.setFontSize(18); doc.text("Reporte de Inventario", 14, 20);
+        const fechaHora = new Date().toLocaleString();
+
+        doc.setFontSize(18); 
+        doc.text("Reporte de Inventario", 14, 20);
+        
+        doc.setFontSize(11);
+        doc.text(`Fecha y hora de terminación de inventario: ${fechaHora}`, 14, 28);
+        
         const filas = Object.keys(inventario).map(id => [id, inventario[id].nombre, inventario[id].cantidad]);
         doc.autoTable({
-            startY: 30, head: [['Código/ID', 'Nombre', 'Cantidad']], body: filas, theme: 'striped'
+            startY: 35, 
+            head: [['Código/ID', 'Nombre', 'Cantidad']], 
+            body: filas, 
+            theme: 'striped'
         });
+        
+        let finalY = doc.lastAutoTable.finalY || 35;
+        
+        if (finalY > 240) {
+            doc.addPage();
+            finalY = 20;
+        }
+        
+        finalY += 40; 
+        
+        doc.line(20, finalY, 80, finalY);
+        doc.text("Firma de quien hizo el inventario", 20, finalY + 5);
+        
+        doc.line(120, finalY, 190, finalY);
+        doc.text("Firma del almacén/supervisor", 120, finalY + 5);
+
         doc.save(`Inventario_${new Date().toISOString().slice(0,10)}.pdf`);
     }
 </script>
